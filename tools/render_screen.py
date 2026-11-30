@@ -813,6 +813,64 @@ def draw_footer(draw, d, y, offline=False, last_ok=None, page=1, pages=1):
     return y + F_FOOT
 
 # ---------- 主流程 ----------
+def draw_daily_grace(draw, d, quotes):
+    # Design coordinates use the original 1072 x 1448 portrait canvas.
+    sy = SCREEN_H / 1448
+    def center(text, y, size, bold=False, x=536, max_w=920):
+        font = f(max(1, round(size * min(1, sy))), bold)
+        while tw(draw, text, font) > max_w and font.size > 12:
+            font = f(font.size - 1, bold)
+        draw.text((x, round(y * sy)), text, font=font, fill=BLACK, anchor='mt')
+    def rule(y):
+        draw.line((107, round(y*sy), 965, round(y*sy)), fill=GRAY, width=2)
+    now = display_now()
+    zh = LANG == 'zh'
+    center(now.strftime('%Y') + '  ·  ' + ['JANUARY','FEBRUARY','MARCH','APRIL','MAY','JUNE','JULY','AUGUST','SEPTEMBER','OCTOBER','NOVEMBER','DECEMBER'][now.month-1], 75, 38)
+    center(str(now.day), 135, 320, True)
+    center('星期'+'一二三四五六日'[now.weekday()] if zh else now.strftime('%A'), 460, 50)
+    rule(560)
+    w = d.get('weather') or {}
+    if w.get('ok'):
+        code = w.get('code')
+        cx, cy, r = 345, round(685*sy), round(43*min(1,sy))
+        def sun():
+            draw.ellipse((cx-r,cy-r,cx+r,cy+r),outline=BLACK,width=5)
+            for i in range(8):
+                a=i*math.pi/4
+                draw.line((cx+1.35*r*math.cos(a),cy+1.35*r*math.sin(a),cx+1.85*r*math.cos(a),cy+1.85*r*math.sin(a)),fill=BLACK,width=5)
+        if code in (0,1) or w.get('text') == '晴':
+            sun()
+        else:
+            draw.rounded_rectangle((cx-72,cy-8,cx+72,cy+40),radius=22,fill=BLACK)
+            draw.ellipse((cx-48,cy-48,cx+20,cy+30),fill=BLACK)
+            draw.ellipse((cx-4,cy-32,cx+55,cy+30),fill=BLACK)
+            if isinstance(code,(int,float)) and code>=51:
+                for dx in (-40,0,40):
+                    draw.line((cx+dx,cy+52,cx+dx-12,cy+72),fill=BLACK,width=5)
+        center(fnum(w.get('temp'))+'°'+LAYOUT['temperatureUnit'], 610, 118, x=620, max_w=540)
+        city = w.get('city') or ('广州' if zh else 'Guangzhou')
+        if zh and city.lower() == 'guangzhou': city = '广州'
+        center(city+' · '+str(w.get('text') or ''), 795, 40)
+        center(('最高 ' if zh else 'High ')+fnum(w.get('high'))+'° / '+('最低 ' if zh else 'Low ')+fnum(w.get('low'))+'°', 855, 34)
+    else:
+        center(tr('天气不可用'), 720, 45)
+    rule(945)
+    center('每日恩典' if zh else 'Daily Scripture', 995, 42)
+    q = quotes[now.timetuple().tm_yday % len(quotes)] if quotes else ('神造万物，各按其时成为美好。 —— 传道书 3:11' if zh else 'He hath made every thing beautiful in his time. —— Ecclesiastes 3:11')
+    parts = re.split(r'\s*—+\s*|\s+-\s+', q, maxsplit=1)
+    text, source = parts[0], parts[1] if len(parts)>1 else ''
+    size = 60 if zh else 46
+    while True:
+        lines = wrap_lines(draw, text, f(max(1,round(size*min(1,sy)))), 880)
+        if len(lines)*(size+15) <= 230 or size <= 16: break
+        size -= 2
+    step = size+15
+    top = 1180 - len(lines)*step/2
+    for i,line in enumerate(lines): center(line, top+i*step, size)
+    if source: center('— '+source, 1310, 34)
+    center('D A I L Y   G R A C E', 1400, 25)
+
+
 def render(d, out_path=None, language="zh", page=1, pages=1):
     """page 从 1 起；pages>1 时页脚显示页码。
 
@@ -841,6 +899,15 @@ def render(d, out_path=None, language="zh", page=1, pages=1):
     _DRAWN.clear()
     _record_texts(draw)
     quotes = load_quotes()
+
+    if page == 1 and set(LAYOUT['modules']) == {'weather', 'quote'}:
+        draw_daily_grace(draw, d, quotes)
+        out = img.resize((LAYOUT['width'], LAYOUT['height']), Image.Resampling.LANCZOS).convert('1', dither=Image.Dither.FLOYDSTEINBERG)
+        if out_path:
+            out.save(out_path)
+        else:
+            out.save(sys.stdout.buffer, 'PNG')
+        return out
 
     # Measure the actual payload before distributing spare vertical space.
     base_scale = LAYOUT['fontScale']
