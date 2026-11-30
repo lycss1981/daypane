@@ -5,19 +5,11 @@
     "lon": 113.26
   },
   "display": {
-    "preset": "daily",
-    "modules": [
-      "news",
-      "ai",
-      "weather",
-      "market",
-      "clocks",
-      "mlb",
-      "quote"
-    ],
+    "preset": "minimal",
+    "modules": ["weather", "quote"],
     "width": 1072,
     "height": 1448,
-    "fontScale": 1,
+    "fontScale": 1.5,
     "timezone": "Asia/Shanghai",
     "temperatureUnit": "C"
   }
