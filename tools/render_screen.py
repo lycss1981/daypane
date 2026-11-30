@@ -24,7 +24,7 @@ from PIL import Image, ImageDraw, ImageFont
 LANG = 'zh'
 LABELS = {
     '今日新闻 · AI': 'AI News', '新闻源暂不可用': 'News unavailable',
-    'AI 用量': 'AI Usage', 'AI 用量 · 电脑离线': 'AI Usage · PC offline',
+    'AI': 'AI', 'AI 用量': 'AI Usage', 'AI 用量 · 电脑离线': 'AI Usage · PC offline',
     'WorkBuddy 用量': 'WorkBuddy usage', 'WorkBuddy 用量 · 电脑离线': 'WorkBuddy usage · PC offline',
     '上下文': 'Context', '已消耗': 'Spent', '本周活动': '7d activity', '·旧': '·stale',
     'Codex 文件': 'Codex files',
@@ -117,7 +117,7 @@ def localized_data(data):
 SCREEN_W, SCREEN_H = 1072, 1448
 PAD = 40
 CONTENT_W = SCREEN_W - 2 * PAD
-BLACK, GRAY, LIGHT_GRAY, WHITE = 0, 128, 200, 255
+BLACK, GRAY, LIGHT_GRAY, WHITE = 0, 88, 170, 255
 
 # 字体：本机用微软雅黑，Linux/CI 用开源 Noto Sans CJK。
 # 优先级：环境变量 > 候选路径 > 默认值。找不到时 f() 会退回 load_default（不显示中文）。
@@ -842,38 +842,69 @@ def render(d, out_path=None, language="zh", page=1, pages=1):
     _record_texts(draw)
     quotes = load_quotes()
 
-    y = PAD
-    y = draw_header(draw, d, y)
-    y += 10
-    thickline(draw, y, BLACK, 4)
-    y += 16
+    # Measure the actual payload before distributing spare vertical space.
+    base_scale = LAYOUT['fontScale']
+    bases = {'F_DATE':96,'F_MONTH':46,'F_TIME':72,'F_TITLE':40,'F_BIG':56,'F_BODY':34,'F_SMALL':27,'F_FOOT':24}
 
-    registry = {
-        'news': lambda y: draw_news(draw, d, y),
-        'ai': lambda y: draw_ai(draw, d, y),
-        'weather': lambda y: draw_weather(draw, d, y),
-        'market': lambda y: draw_market(draw, d, y),
-        'clocks': lambda y: draw_clocks(draw, d, y),
-        'mlb': lambda y: draw_mlb(draw, d, y),
-        'quote': lambda y: draw_quote(draw, d, y, quotes),
-        'slow_calendar': lambda y: draw_slow_calendar(draw, d, y),
-        'sun': lambda y: draw_sun(draw, d, y),
-        'forecast': lambda y: draw_forecast(draw, d, y),
-    }
-    if page == 2:
-        y += 40   # 慢信息页先给一点呼吸空间，别把内容顶在日期横线下
-    if page == 3:
-        # 闲读页刻意留白：不画模块之间的分隔线。
-        y = draw_reading(draw, d, y, quotes)
-    else:
-        mods = [registry['slow_calendar'], registry['sun'], registry['forecast']] if page == 2 \
-            else [registry[name] for name in LAYOUT['modules']]
-        # 页 2 只有三个模块，间距放宽一点才不像一张挤在顶部的清单。
+    def compose(scale, extra=0):
+        LAYOUT['fontScale'] = scale
+        for key, base in bases.items():
+            globals()[key] = max(1, round(base * scale))
+        img.paste(WHITE, (0, 0, SCREEN_W, SCREEN_H))
+        _DRAWN.clear()
+        y = draw_header(draw, d, PAD) + 10
+        thickline(draw, y, BLACK, 4)
+        y += 16
+        registry = {
+            'news': lambda y: draw_news(draw, d, y),
+            'ai': lambda y: draw_ai(draw, d, y),
+            'weather': lambda y: draw_weather(draw, d, y),
+            'market': lambda y: draw_market(draw, d, y),
+            'clocks': lambda y: draw_clocks(draw, d, y),
+            'mlb': lambda y: draw_mlb(draw, d, y),
+            'quote': lambda y: draw_quote(draw, d, y, quotes),
+            'slow_calendar': lambda y: draw_slow_calendar(draw, d, y),
+            'sun': lambda y: draw_sun(draw, d, y),
+            'forecast': lambda y: draw_forecast(draw, d, y),
+        }
+        if page == 2:
+            y += 40
+        if page == 3:
+            return draw_reading(draw, d, y, quotes)
+        mods = ([registry['slow_calendar'], registry['sun'], registry['forecast']]
+                if page == 2 else [registry[name] for name in LAYOUT['modules']])
         gap = 34 if page == 2 else 14
-        for fn in mods:
+        for i, fn in enumerate(mods):
             y = fn(y)
-            hline(draw, y + 8, GRAY, 1)
-            y += gap
+            if page == 1 and i == len(mods) - 1:
+                # Footer supplies the final rule; avoid a redundant divider.
+                y += gap
+            else:
+                padding = extra // max(1, len(mods)-1) if page == 1 else 0
+                remainder = extra % max(1, len(mods)-1)
+                padding += int(page == 1 and i < remainder)
+                hline(draw, y + 8 + padding // 2, GRAY, 1)
+                y += gap + padding
+        return y
+
+    try:
+        y = compose(base_scale)
+        if page == 1:
+            # Keep width-sensitive columns intact: modest font enlargement only.
+            scale = base_scale
+            for factor in (1.12, 1.08, 1.04, 1.0, 0.96, 0.92, 0.88, 0.84, 0.80):
+                candidate = base_scale * factor
+                bottom = compose(candidate)
+                if bottom <= SCREEN_H - F_FOOT - 64:
+                    scale, y = candidate, bottom
+                    break
+            else:
+                scale = base_scale * 0.80
+                y = compose(scale)
+            extra = max(0, SCREEN_H - F_FOOT - 64 - y) if len(LAYOUT['modules']) > 1 else 0
+            y = compose(scale, extra)
+    finally:
+        LAYOUT['fontScale'] = base_scale
     content_bottom = y
     # 页脚固定贴底：页 1 内容多时自然接在后面，页 2/3 内容少时也不会
     # 把 "DayPane · 更新 …" 挂在半屏中间、下面空掉一大截。
