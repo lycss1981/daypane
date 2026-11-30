@@ -1,14 +1,18 @@
 {
   "weather": {
-    "city": "广州",
-    "lat": 23.1291,
-    "lon": 113.2644
+    "city": "guangzhou",
+    "lat": 23.13,
+    "lon": 113.26
   },
   "display": {
-    "preset": "minimal",
+    "preset": "daily",
     "modules": [
+      "news",
+      "ai",
       "weather",
+      "market",
       "clocks",
+      "mlb",
       "quote"
     ],
     "width": 1072,
