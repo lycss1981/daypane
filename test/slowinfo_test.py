@@ -2,6 +2,9 @@
 """页 2/3 的回归：慢信息纯函数 + 三页出图（含英文 CJK 拦截与页码提示）。"""
 import importlib.util
 import tempfile
+import os
+import json
+from unittest.mock import patch
 import unittest
 from datetime import date
 from pathlib import Path
@@ -127,7 +130,12 @@ class PageRenderTests(unittest.TestCase):
             r.render(FIXTURE, str(out), 'zh')
             drawn = ' | '.join(r._DRAWN)
             self.assertNotIn('1/3', drawn)
-            self.assertIn('顶部下滑返回', drawn)
+            self.assertIn('每日恩典', drawn)
+            self.assertNotIn('顶部下滑返回', drawn)
+            self.assertIn('湿度 60%', drawn)
+            self.assertIn('日出 06:12', drawn)
+            self.assertIn('日落 18:04', drawn)
+            self.assertNotIn('左右滑换页', drawn)
 
     def test_invalid_page_falls_back_to_dashboard(self):
         with tempfile.TemporaryDirectory() as tmp:
