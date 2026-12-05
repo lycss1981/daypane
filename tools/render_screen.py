@@ -825,50 +825,89 @@ def draw_daily_grace(draw, d, quotes):
         draw.line((107, round(y*sy), 965, round(y*sy)), fill=GRAY, width=2)
     now = display_now()
     zh = LANG == 'zh'
-    center(now.strftime('%Y') + '  ·  ' + ['JANUARY','FEBRUARY','MARCH','APRIL','MAY','JUNE','JULY','AUGUST','SEPTEMBER','OCTOBER','NOVEMBER','DECEMBER'][now.month-1], 75, 38)
-    center(str(now.day), 135, 320, True)
-    center('星期'+'一二三四五六日'[now.weekday()] if zh else now.strftime('%A'), 460, 50)
-    rule(560)
+    center(now.strftime('%Y  ·  %B').upper(), 75, 38)
+    center(str(now.day), 115, 245, True)
+    center('星期'+'一二三四五六日'[now.weekday()] if zh else now.strftime('%A'), 375, 43)
+    rule(445)
     w = d.get('weather') or {}
-    if w.get('ok'):
-        code = w.get('code')
-        cx, cy, r = 345, round(685*sy), round(43*min(1,sy))
-        def sun():
-            draw.ellipse((cx-r,cy-r,cx+r,cy+r),outline=BLACK,width=5)
-            for i in range(8):
-                a=i*math.pi/4
-                draw.line((cx+1.35*r*math.cos(a),cy+1.35*r*math.sin(a),cx+1.85*r*math.cos(a),cy+1.85*r*math.sin(a)),fill=BLACK,width=5)
-        if code in (0,1) or w.get('text') == '晴':
-            sun()
+    def icon(code, x, y, r, night=False):
+        y = round(y*sy)
+        if code in (0,1):
+            draw.ellipse((x-r,y-r,x+r,y+r), outline=BLACK,width=3)
+            if night:
+                draw.ellipse((x-r//3,y-r-5,x+r+8,y+r//2),fill=WHITE)
+                draw.arc((x-r//3,y-r-5,x+r+8,y+r//2),45,150,fill=BLACK,width=3)
+            else:
+                for i in range(8):
+                    a=i*math.pi/4
+                    draw.line((x+1.25*r*math.cos(a),y+1.25*r*math.sin(a),x+1.65*r*math.cos(a),y+1.65*r*math.sin(a)),fill=BLACK,width=3)
+        elif code is None:
+            center('—', y/sy-r, 30,x=x)
         else:
-            draw.rounded_rectangle((cx-72,cy-8,cx+72,cy+40),radius=22,fill=BLACK)
-            draw.ellipse((cx-48,cy-48,cx+20,cy+30),fill=BLACK)
-            draw.ellipse((cx-4,cy-32,cx+55,cy+30),fill=BLACK)
-            if isinstance(code,(int,float)) and code>=51:
-                for dx in (-40,0,40):
-                    draw.line((cx+dx,cy+52,cx+dx-12,cy+72),fill=BLACK,width=5)
-        center(fnum(w.get('temp'))+'°'+LAYOUT['temperatureUnit'], 610, 118, x=620, max_w=540)
-        city = w.get('city') or ('广州' if zh else 'Guangzhou')
-        if zh and city.lower() == 'guangzhou': city = '广州'
-        center(city+' · '+str(w.get('text') or ''), 795, 40)
-        center(('最高 ' if zh else 'High ')+fnum(w.get('high'))+'° / '+('最低 ' if zh else 'Low ')+fnum(w.get('low'))+'°', 855, 34)
+            draw.rounded_rectangle((x-r*1.5,y-r*.15,x+r*1.5,y+r*.65),radius=max(3,r//3),outline=BLACK,width=3)
+            draw.ellipse((x-r,y-r,x+r*.4,y+r*.35),fill=WHITE,outline=BLACK,width=3)
+            draw.ellipse((x-r*.1,y-r*.7,x+r,y+r*.35),fill=WHITE,outline=BLACK,width=3)
+            draw.rectangle((x-r*.8,y-r*.05,x+r*.8,y+r*.35),fill=WHITE)
+            if code>=51:
+                for dx in (-r*.7,0,r*.7):
+                    draw.line((x+dx,y+r*.9,x+dx-5,y+r*1.3),fill=BLACK,width=3)
+    def val(v, suffix=''):
+        return '—' if v is None else fnum(v)+suffix
+    def vertical(x, y1, y2):
+        draw.line((x, round(y1*sy), x, round(y2*sy)), fill=GRAY, width=2)
+    def small_rule(x1, x2, y):
+        draw.line((x1, round(y*sy), x2, round(y*sy)), fill=GRAY, width=1)
+    if w.get('ok'):
+        mid = SCREEN_W // 2
+        left, right = (107+mid)//2, (mid+965)//2
+        vertical(mid, 465, 705)
+        icon(w.get('code'), left, 510, 36, w.get('isDay')==0)
+        center(val(w.get('temp'),'°'+LAYOUT['temperatureUnit']), 565, 91,x=left,max_w=390)
+        city=w.get('city') or 'Guangzhou'
+        if zh and city.lower()=='guangzhou': city='广州'
+        center(city+' · '+str(w.get('text') or ''), 665, 36,x=left,max_w=390)
+        details = [
+            ('最高 ' if zh else 'High ')+val(w.get('high'),'°')+' / '+('最低 ' if zh else 'Low ')+val(w.get('low'),'°'),
+            ('体感 ' if zh else 'Feels ')+val(w.get('feelsLike'),'°'),
+            ('湿度 ' if zh else 'Humidity ')+val(w.get('humidity'),'%'),
+            ('降雨 ' if zh else 'Rain ')+val(w.get('rainProbability'),'%')]
+        for i, detail in enumerate(details):
+            center(detail, 475+i*58, 34,x=right,max_w=390)
+            if i<3: small_rule(mid+25,965,522+i*58)
+        rule(725)
+        vertical(mid, 738, 778)
+        center(('日出 ' if zh else 'Rise ')+(w.get('sunrise') or '—'), 741, 34,x=left,max_w=390)
+        center(('日落 ' if zh else 'Set ')+(w.get('sunset') or '—'), 741, 34,x=right,max_w=390)
+        rule(795)
+        for i in range(3):
+            days=(w.get('days') or [])[1:4]
+            day=days[i] if i<len(days) else {}
+            x=250+i*286
+            date=str(day.get('date') or '—').replace('-','/')
+            if zh and day: date='周'+'一二三四五六日'[(now.weekday()+i+1)%7]+' '+date
+            center(date,810,30,x=x,max_w=260)
+            icon(day.get('code'),x,875,24)
+            center(val(day.get('low'),'°')+' / '+val(day.get('high'),'°'),925,32,x=x,max_w=250)
+            if i<2: vertical(393+i*286,815,960)
     else:
-        center(tr('天气不可用'), 720, 45)
-    rule(945)
-    center('每日恩典' if zh else 'Daily Scripture', 995, 42)
+        center(tr('天气不可用'), 700, 45)
+    rule(980)
+    center('每日恩典' if zh else 'Daily Scripture', 1010, 39)
     q = quotes[now.timetuple().tm_yday % len(quotes)] if quotes else ('神造万物，各按其时成为美好。 —— 传道书 3:11' if zh else 'He hath made every thing beautiful in his time. —— Ecclesiastes 3:11')
     parts = re.split(r'\s*—+\s*|\s+-\s+', q, maxsplit=1)
     text, source = parts[0], parts[1] if len(parts)>1 else ''
     size = 60 if zh else 46
     while True:
         lines = wrap_lines(draw, text, f(max(1,round(size*min(1,sy)))), 880)
-        if len(lines)*(size+15) <= 230 or size <= 16: break
+        if len(lines)*(size+15) <= 180 or size <= 16: break
         size -= 2
     step = size+15
-    top = 1180 - len(lines)*step/2
+    top = 1175 - len(lines)*step/2
     for i,line in enumerate(lines): center(line, top+i*step, size)
     if source: center('— '+source, 1310, 34)
-    center('D A I L Y   G R A C E', 1400, 25)
+    center('D A I L Y   G R A C E', 1380, 25)
+    stamp = stamp_label(w)
+    if stamp: center(('天气 ' if zh else 'Weather ')+stamp, 1415, 20)
 
 
 def render(d, out_path=None, language="zh", page=1, pages=1):
@@ -891,16 +930,19 @@ def render(d, out_path=None, language="zh", page=1, pages=1):
         globals()[key] = round(base * LAYOUT['fontScale'])
     d = localized_data(d)
     if LAYOUT['temperatureUnit'] == 'F':
-        for key in ('temp','high','low'):
+        for key in ('temp','high','low','feelsLike'):
             value = (d.get('weather') or {}).get(key)
             if isinstance(value, (int,float)): d['weather'][key] = value*9/5+32
+        for day in (d.get('weather') or {}).get('days', []):
+            for key in ('high', 'low'):
+                if isinstance(day.get(key), (int, float)): day[key] = day[key]*9/5+32
     img = Image.new('L', (SCREEN_W, SCREEN_H), WHITE)
     draw = ImageDraw.Draw(img)
     _DRAWN.clear()
     _record_texts(draw)
     quotes = load_quotes()
 
-    if page == 1 and set(LAYOUT['modules']) == {'weather', 'quote'}:
+    if page == 1 and pages == 1 and set(LAYOUT['modules']) == {'weather', 'quote'}:
         draw_daily_grace(draw, d, quotes)
         out = img.resize((LAYOUT['width'], LAYOUT['height']), Image.Resampling.LANCZOS).convert('1', dither=Image.Dither.FLOYDSTEINBERG)
         if out_path:
