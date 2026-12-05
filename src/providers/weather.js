@@ -22,8 +22,8 @@ export async function getWeather() {
   // 多取 4 天不会增加请求数，也不用为慢信息再接一个数据源。
   const url =
     `https://api.open-meteo.com/v1/forecast?latitude=${encodeURIComponent(lat)}&longitude=${encodeURIComponent(lon)}` +
-    `&current=temperature_2m,weather_code,relative_humidity_2m` +
-    `&daily=weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset` +
+    `&current=temperature_2m,weather_code,relative_humidity_2m,apparent_temperature,is_day` +
+    `&daily=weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset,precipitation_probability_max` +
     `&timezone=auto&forecast_days=4`;
 
   // 配置可在服务运行中热改。key 里必须带上坐标和城市名，否则改了城市之后的
@@ -63,6 +63,9 @@ export async function getWeather() {
       city,
       temp,
       humidity: num(c.relative_humidity_2m),
+      feelsLike: num(c.apparent_temperature),
+      isDay: num(c.is_day),
+      rainProbability: num(d.precipitation_probability_max?.[0]),
       code,
       text: code === null ? '' : wmo(code),
       high: num(d.temperature_2m_max?.[0]),
